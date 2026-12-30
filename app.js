@@ -29,7 +29,7 @@ var tm=null,erroG=false;
 function grava(){
   clearTimeout(tm);tm=null;if(!cv)return Promise.resolve();
   cv.upd=Date.now();var c=cv;
-  return op('readwrite',function(s){return s.put(c);}).catch(function(){if(!erroG){erroG=true;avisa('Não consegui salvar neste celular. Pode estar sem espaço.');}});
+  return op('readwrite',function(s){return s.put(c);}).catch(function(){if(!erroG){erroG=true;avisa('Não consegui salvar neste aparelho. Pode estar sem espaço.');}});
 }
 function logo(){clearTimeout(tm);tm=setTimeout(grava,500);}
 document.addEventListener('visibilitychange',function(){if(document.hidden&&tm)grava();});
@@ -229,7 +229,7 @@ function inicio(){
   todos().then(function(l){
     var d=$('#salvos');if(!d)return;l=l.filter(function(c){return t(c.nome)||c.exp.length||c.formacao.length;}).sort(function(a,b){return b.upd-a.upd;});
     if(!l.length)return;
-    d.innerHTML='<div class="sec"><h3>Guardados neste celular</h3>'+l.map(function(c){return '<div class="salvo"><button type="button" class="ab" data-a="abrir" data-v="'+h(c.id)+'"><b>'+h(c.nome||'Sem nome')+'</b><span>'+(c.pronto?'':'Não terminado · ')+new Date(c.upd).toLocaleDateString('pt-BR')+'</span></button><button type="button" class="mn" data-a="mais" data-v="'+h(c.id)+'" aria-label="Opções de '+h(c.nome)+'">Opções</button></div><div class="menuc" id="m-'+h(c.id)+'" hidden><div class="dupla"><button type="button" class="btn" data-a="copia" data-v="'+h(c.id)+'">Fazer cópia</button><button type="button" class="btn" style="color:var(--danger)" data-a="apaga" data-v="'+h(c.id)+'">Apagar</button></div></div>';}).join('')+
+    d.innerHTML='<div class="sec"><h3>Guardados neste aparelho</h3>'+l.map(function(c){return '<div class="salvo"><button type="button" class="ab" data-a="abrir" data-v="'+h(c.id)+'"><b>'+h(c.nome||'Sem nome')+'</b><span>'+(c.pronto?'':'Não terminado · ')+new Date(c.upd).toLocaleDateString('pt-BR')+'</span></button><button type="button" class="mn" data-a="mais" data-v="'+h(c.id)+'" aria-label="Opções de '+h(c.nome)+'">Opções</button></div><div class="menuc" id="m-'+h(c.id)+'" hidden><div class="dupla"><button type="button" class="btn" data-a="copia" data-v="'+h(c.id)+'">Fazer cópia</button><button type="button" class="btn" style="color:var(--danger)" data-a="apaga" data-v="'+h(c.id)+'">Apagar</button></div></div>';}).join('')+
     '<p class="nota">Ficam só neste aparelho. Se for de um cliente, apague depois de entregar.</p></div>';
   }).catch(function(){});
 }
@@ -317,6 +317,20 @@ function achaCep(){
   }).catch(function(){d=$('#ceps');if(d)d.innerHTML='<p class="nota">Não consegui procurar agora. O CEP não é obrigatório.</p>';});
 }
 
+/* ---------- programa do Windows ---------- */
+var WIN=!!(window.chrome&&window.chrome.webview&&location.hostname==='meucurriculo.example');
+function noWindows(b,n,acao){
+  var r=new FileReader();
+  r.onload=function(){var s=String(r.result);window.chrome.webview.postMessage({acao:acao,nome:n,dados:s.slice(s.indexOf(',')+1)});};
+  r.onerror=function(){avisa('Não consegui preparar o arquivo. Tente de novo.');};
+  r.readAsDataURL(b);
+}
+if(WIN)window.chrome.webview.addEventListener('message',function(e){
+  var m=e.data||{},a=$('#alt');
+  if(m.tipo==='aviso')avisa(m.texto);
+  if(m.tipo==='zap'&&a)a.innerHTML='<div class="dica"><b>O PDF já está copiado</b>No WhatsApp, abra a conversa da pessoa e aperte Ctrl + V. Depois é só enviar.<br>Também ficou salvo em Documentos, na pasta Currículos.</div>';
+});
+
 /* ---------- final ---------- */
 function confere(n){
   var r=[],q=function(k,s){r.push([k,s]);};
@@ -340,7 +354,7 @@ function final(){
     if(cv!==c||atual()!=='final')return;
     $('#esp').remove();
     var b=$('#corpo');b.hidden=false;
-    b.innerHTML='<div class="mesa" id="folhas"></div><button type="button" class="btn zap" data-a="zap">'+IC.zap+'Enviar pelo WhatsApp</button><p class="nota" id="ajzap">Escolha o WhatsApp na lista e depois a pessoa. O currículo vai em PDF.</p><div id="alt"></div>'+
+    b.innerHTML='<div class="mesa" id="folhas"></div><button type="button" class="btn zap" data-a="zap">'+IC.zap+'Enviar pelo WhatsApp</button><p class="nota" id="ajzap">'+(WIN?'Eu copio o PDF e abro o WhatsApp. Na conversa, aperte Ctrl + V.':'Escolha o WhatsApp na lista e depois a pessoa. O currículo vai em PDF.')+'</p><div id="alt"></div>'+
     '<div class="dupla"><button type="button" class="btn" data-a="imprime">Imprimir</button><button type="button" class="btn" data-a="baixa">Baixar PDF</button></div><button type="button" class="btn" data-a="word">Baixar em Word</button>'+
     '<div id="conf"></div><div class="sec"><h3>Aparência</h3><div class="fichas">'+[['classico','Clássico'],['moderno','Moderno'],['faixa','Com faixa']].map(function(m){return ficha(m[1],cv.modelo===m[0],'mod',m[0]);}).join('')+'</div><div class="cores">'+[['preto','Preto'],['azul','Azul'],['verde','Verde'],['vinho','Vinho'],['cinza','Cinza']].map(function(k){return '<button type="button" data-a="cor" data-v="'+k[0]+'" aria-label="'+k[1]+'" aria-pressed="'+(cv.cor===k[0])+'" style="background:'+MOTOR.CORES[k[0]]+'"></button>';}).join('')+'</div></div>'+
     '<div class="sec"><h3>Mudar alguma parte</h3><div class="fichas">'+ordem().map(function(k){return ficha(ET[k].n,false,'ir',k);}).join('')+'</div></div><button type="button" class="btn sec" data-a="casa">Voltar ao início</button>';
@@ -360,6 +374,7 @@ function desenha(){
 function baixa(b,n){var a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);}
 function envia(imp){
   if(!pdfPronto)return;var p=pdfPronto,ap=window.PapelariaApp;
+  if(WIN){noWindows(p.b,p.n,imp?'imprimir':'whatsapp');return;}
   if(ap&&ap.ativo){ap.enviar(p.b,p.n,imp?'imprimir':'compartilhar',avisa);return;}
   var f=null;try{f=new File([p.b],p.n,{type:'application/pdf'});}catch(e){}
   if(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
@@ -424,9 +439,9 @@ var A={
  cortou:function(){usaFoto();refaz();},
  mod:function(b){cv.modelo=b.dataset.v;marca(b);desenha();},cor:function(b){cv.cor=b.dataset.v;marca(b);desenha();},
  zap:function(){envia(false);},imprime:function(){envia(true);},
- baixa:function(){if(!pdfPronto)return;var ap=window.PapelariaApp;if(ap&&ap.ativo)envia(false);else{baixa(pdfPronto.b,pdfPronto.n);avisa('PDF baixado.');}},
+ baixa:function(){if(!pdfPronto)return;if(WIN)return noWindows(pdfPronto.b,pdfPronto.n,'salvar');var ap=window.PapelariaApp;if(ap&&ap.ativo)envia(false);else{baixa(pdfPronto.b,pdfPronto.n);avisa('PDF baixado.');}},
  word:function(b){b.disabled=true;var c=cv;carrega('lib/jszip.min.js').then(function(){return MOTOR.word(c);}).then(function(x){
-   var n=MOTOR.arquivo(c,'docx'),ap=window.PapelariaApp;b.disabled=false;if(ap&&ap.ativo)ap.enviar(x,n,'compartilhar',avisa);else{baixa(x,n);avisa('Word baixado.');}}).catch(function(){b.disabled=false;avisa('Não consegui montar o Word. Tente de novo.');});}
+   var n=MOTOR.arquivo(c,'docx'),ap=window.PapelariaApp;b.disabled=false;if(WIN)noWindows(x,n,'salvar');else if(ap&&ap.ativo)ap.enviar(x,n,'compartilhar',avisa);else{baixa(x,n);avisa('Word baixado.');}}).catch(function(){b.disabled=false;avisa('Não consegui montar o Word. Tente de novo.');});}
 };
 function marca(b){[].forEach.call(b.parentNode.children,function(x){x.setAttribute('aria-pressed',x===b);});logo();}
 function rot(){var b=$('#pe [data-a=segue]');if(b&&/Pular|Continuar/.test(b.textContent))b.textContent=vaziaEt(b.dataset.k)?'Pular':'Continuar';}
@@ -462,6 +477,6 @@ document.addEventListener('change',function(e){
     poe(i.dataset.c,i.value);}
 });
 window.addEventListener('hashchange',rota);
-if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+if(!WIN&&'serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 rota();
 })();

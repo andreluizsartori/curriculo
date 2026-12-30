@@ -1,0 +1,58 @@
+name: Montar programa do Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['*.js','*.css','*.html','lib/**','windows/**','.github/workflows/windows.yml']
+permissions:
+  contents: write
+jobs:
+  montar:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        shell: pwsh
+        run: |
+          dotnet build windows/MeuCurriculo.csproj -c Release -o windows/pronto
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item windows/pronto/*.xml,windows/pronto/*.pdb,windows/pronto/*Wpf.dll -ErrorAction SilentlyContinue
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
+          $a = Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
+          if ($a.Status -ne 'Valid' -or $a.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'WebView2 sem assinatura da Microsoft' }
+          Get-ChildItem -Recurse windows/pronto | Select-Object -Expand FullName
+      - name: Montar o instalador
+        shell: pwsh
+        run: |
+          $i = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $i)) { choco install innosetup -y --no-progress }
+          & $i windows/instalador.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Instalar e testar
+        shell: pwsh
+        run: |
+          Start-Process windows/saida/MeuCurriculo-Instalador.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          $t = "$env:RUNNER_TEMP\teste"; New-Item -ItemType Directory $t | Out-Null
+          Copy-Item windows/teste.js $t
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Recurse -Filter MeuCurriculo.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          "Instalado em $($exe.FullName)"
+          $p = Start-Process $exe.FullName "--teste `"$t`"" -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); 'passou do tempo' }
+          Get-Content "$t\registro.txt" -Encoding UTF8
+          Get-ChildItem $t | Format-Table Name,Length
+          if (!(Select-String -Path "$t\registro.txt" -Pattern 'TUDO CERTO' -Quiet) -or (Select-String -Path "$t\registro.txt" -Pattern 'ERRO' -CaseSensitive -Quiet)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste
+          path: ${{ runner.temp }}/teste
+          retention-days: 3
+      - name: Publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows 2>$null
+          if ($LASTEXITCODE) { gh release create windows --target main --latest --title 'Meu Currículo para Windows' --notes 'Baixe e abra o arquivo MeuCurriculo-Instalador.exe.' }
+          gh release upload windows windows/saida/MeuCurriculo-Instalador.exe --clobber

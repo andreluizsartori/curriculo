@@ -1,5 +1,5 @@
 /* Funciona sem internet e se atualiza sozinho. Só apaga o próprio cache: os outros apps usam o mesmo endereço. */
-const NOME='curriculo-',CACHE=NOME+'v1';
+const NOME='curriculo-',CACHE=NOME+'v2';
 const TUDO=['./','index.html','estilo.css','app.js','motor.js','sugestoes.js','importar.js','manifest.webmanifest','icon-192.png','icon-512.png',
  'lib/corpo-400.woff2','lib/corpo-700.woff2','lib/titulo.woff2','lib/jspdf.umd.min.js','lib/jszip.min.js','lib/pdf.min.js','lib/pdf.worker.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(TUDO.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
