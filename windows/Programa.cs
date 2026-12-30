@@ -20,7 +20,8 @@ namespace MeuCurriculo
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Janela(args.Length > 1 && args[0] == "--teste" ? args[1] : null));
+            int i = Array.IndexOf(args, "--teste");
+            Application.Run(new Janela(i >= 0 && i + 1 < args.Length ? args[i + 1] : null, args.Contains("--segunda")));
         }
     }
 
@@ -31,9 +32,12 @@ namespace MeuCurriculo
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         readonly string teste; // só usado na conferência automática
 
-        public Janela(string pastaTeste)
+        readonly bool segunda; // a outra versão (32 ou 64 bits) já falhou
+
+        public Janela(string pastaTeste, bool segundaTentativa)
         {
             teste = pastaTeste;
+            segunda = segundaTentativa;
             Text = "Meu Currículo";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
@@ -61,17 +65,57 @@ namespace MeuCurriculo
                 }
                 catch (Exception x)
                 {
-                    Registra("ERRO " + x);
-                    if (teste == null) MessageBox.Show("Não consegui abrir o programa.\n\n" + x.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Falhou(x);
                     Close();
                 }
             };
         }
 
+        // Se a janela não abre, tenta a outra versão instalada; se nem ela, usa o navegador.
+        void Falhou(Exception x)
+        {
+            string aqui = AppDomain.CurrentDomain.BaseDirectory;
+            string outra = Environment.Is64BitProcess ? Path.Combine(aqui, "32", "MeuCurriculo.exe") : Path.GetFullPath(Path.Combine(aqui, "..", "MeuCurriculo.exe"));
+            string v; try { v = CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch (Exception y) { v = y.GetType().Name; }
+            string info = "versão " + Application.ProductVersion + ", programa " + (Environment.Is64BitProcess ? 64 : 32) + " bits, Windows " + (Environment.Is64BitOperatingSystem ? 64 : 32) + " bits (" + Environment.OSVersion.Version + "), WebView2 " + v + ": " + x.GetType().Name + " 0x" + x.HResult.ToString("X8") + " " + x.Message;
+            Registra("falhou: " + info);
+            try
+            {
+                string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MeuCurriculo");
+                Directory.CreateDirectory(d);
+                File.AppendAllText(Path.Combine(d, "erros.txt"), DateTime.Now + " " + info + Environment.NewLine + x + Environment.NewLine);
+            }
+            catch (Exception) { }
+            if (!segunda && File.Exists(outra))
+            {
+                try { Process.Start(new ProcessStartInfo(outra, "--segunda" + (teste != null ? " --teste \"" + teste + "\"" : "")) { UseShellExecute = false }); return; }
+                catch (Exception y) { Registra("falhou ao trocar: " + y.Message); }
+            }
+            Registra("navegador");
+            if (teste != null) return;
+            MessageBox.Show("A janela do programa não abriu neste computador, então vou abrir a versão do navegador, que faz a mesma coisa.\n\nSe puder, mande uma foto deste texto:\n" + info, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            const string site = "https://andreluizsartori.github.io/curriculo/";
+            foreach (string n in new[] { "chrome.exe", "msedge.exe" })
+                foreach (var raiz in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
+                    using (var k = raiz.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + n))
+                    {
+                        var c = k == null ? null : k.GetValue(null) as string;
+                        if (c == null || !File.Exists(c.Trim('"'))) continue;
+                        try { Process.Start(new ProcessStartInfo(c.Trim('"'), "--app=" + site) { UseShellExecute = false }); return; } catch (Exception) { }
+                    }
+            Abre(site);
+        }
+
+        static string Site()
+        {
+            string a = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "site");
+            return Directory.Exists(a) ? a : Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "site"));
+        }
+
         void Prepara()
         {
             var c = web.CoreWebView2;
-            c.SetVirtualHostNameToFolderMapping("meucurriculo.example", Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "site"), CoreWebView2HostResourceAccessKind.DenyCors);
+            c.SetVirtualHostNameToFolderMapping("meucurriculo.example", Site(), CoreWebView2HostResourceAccessKind.DenyCors);
             c.Settings.AreDevToolsEnabled = false;
             c.Settings.IsStatusBarEnabled = false;
             c.Settings.IsGeneralAutofillEnabled = false;
@@ -81,7 +125,7 @@ namespace MeuCurriculo
             c.WebMessageReceived += Recebe;
             if (teste != null) c.NavigationCompleted += async (s, e) =>
             {
-                Registra("abriu " + e.IsSuccess);
+                Registra("abriu " + e.IsSuccess + " em " + (Environment.Is64BitProcess ? 64 : 32) + " bits");
                 await c.ExecuteScriptAsync(File.ReadAllText(Path.Combine(teste, "teste.js")));
             };
             c.Navigate(Casa + "index.html");

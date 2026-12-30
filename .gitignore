@@ -3,3 +3,4 @@ windows/saida/
 windows/bin/
 windows/obj/
 windows/MicrosoftEdgeWebview2Setup.exe
+windows/tmp-*/

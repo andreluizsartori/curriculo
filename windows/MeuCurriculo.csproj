@@ -8,10 +8,11 @@
     <RootNamespace>MeuCurriculo</RootNamespace>
     <Product>Meu Currículo</Product>
     <AssemblyTitle>Meu Currículo</AssemblyTitle>
-    <Version>1.0.1</Version>
-    <!-- 32 bits de propósito: roda em Windows de 32 e de 64 bits -->
-    <PlatformTarget>x86</PlatformTarget>
-    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <Version>1.0.2</Version>
+    <!-- montado duas vezes: Bits=x64 e Bits=x86 -->
+    <Bits Condition="'$(Bits)'==''">x64</Bits>
+    <PlatformTarget>$(Bits)</PlatformTarget>
+    <RuntimeIdentifier>win-$(Bits)</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

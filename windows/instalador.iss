@@ -1,12 +1,13 @@
 ﻿[Setup]
 AppId={{6E0B5C0A-7C1B-4B0E-9C57-2F4B7A1D8E31}
 AppName=Meu Currículo
-AppVersion=1.0.1
+AppVersion=1.0.2
 AppPublisher=André Luiz Sartori
 DefaultDirName={autopf}\Meu Curriculo
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=saida
 OutputBaseFilename=MeuCurriculo-Instalador
 SetupIconFile=icone.ico
@@ -21,7 +22,12 @@ Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Type: filesandordirs; Name: "{app}\runtimes"
 Type: files; Name: "{app}\WebView2Loader.dll"
 [Files]
-Source: "pronto\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "pronto\site\*"; DestDir: "{app}\site"; Flags: recursesubdirs ignoreversion
+; Windows de 64 bits: programa de 64 e o de 32 como reserva
+Source: "pronto\x64\*"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
+Source: "pronto\x86\*"; DestDir: "{app}\32"; Flags: ignoreversion; Check: Is64BitInstallMode
+; Windows de 32 bits
+Source: "pronto\x86\*"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: FaltaWebView2
 [Icons]
 Name: "{autoprograms}\Meu Currículo"; Filename: "{app}\MeuCurriculo.exe"
@@ -37,5 +43,5 @@ begin
 end;
 function FaltaWebView2: Boolean;
 begin
-  Result := not (TemVersao(HKLM, 'SOFTWARE\WOW6432Node') or TemVersao(HKLM, 'SOFTWARE') or TemVersao(HKCU, 'Software'));
+  Result := not (TemVersao(HKLM32, 'SOFTWARE') or TemVersao(HKLM, 'SOFTWARE') or TemVersao(HKCU, 'Software'));
 end;
