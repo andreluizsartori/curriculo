@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Compilar
         shell: pwsh
         run: |
@@ -44,10 +46,14 @@ jobs:
           Invoke-WebRequest "https://github.com/${env:GITHUB_REPOSITORY}/releases/latest/download/MeuCurriculo-Instalador.exe" -OutFile antiga.exe
           Start-Process ./antiga.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           'ANTES:'; Mostra $dir
-          Copy-Item $dir "$env:RUNNER_TEMP\antiga" -Recurse
           Start-Process windows/saida/MeuCurriculo-Instalador.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           'DEPOIS:'; Mostra $dir
           if ((Bits "$dir\MeuCurriculo.exe") -ne 64 -or (Bits "$dir\WebView2Loader.dll") -ne 64 -or (Bits "$dir\32\MeuCurriculo.exe") -ne 32 -or (Bits "$dir\32\WebView2Loader.dll") -ne 32) { throw 'peças de tipo errado' }
+          'CÓPIAS DA PEÇA NESTE WINDOWS:'
+          foreach ($q in ($env:PATH -split ';') + "$env:SystemRoot\System32") { if ($q -and (Test-Path "$q\WebView2Loader.dll")) { "$(Bits "$q\WebView2Loader.dll") bits  copia em $q" } }
+          git worktree add -q "$env:RUNNER_TEMP\v1" $(git rev-list --all --grep='^Programa para Windows$' | Select-Object -First 1)
+          dotnet build "$env:RUNNER_TEMP\v1\windows\MeuCurriculo.csproj" -c Release -o "$env:RUNNER_TEMP\v1pronto" -v q
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$PSHOME"
           function Testa($nome, $exe, $espera, $aviso) {
             $t = "$env:RUNNER_TEMP\teste\$nome"; New-Item -ItemType Directory $t -Force | Out-Null
             Copy-Item windows/teste.js $t
@@ -59,6 +65,7 @@ jobs:
             foreach ($x in $espera) { if (!($r -match $x)) { throw "$nome sem: $x" } }
             if (!$aviso -and ($r -cmatch '^ERRO')) { throw "$nome com erro" }
           }
+          Testa 'primeira-versao' "$env:RUNNER_TEMP\v1pronto\MeuCurriculo.exe" @('8007000B') $true
           Testa 'normal' "$dir\MeuCurriculo.exe" @('em 64 bits','TUDO CERTO')
           Testa 'direto32' "$dir\32\MeuCurriculo.exe" @('em 32 bits','TUDO CERTO')
           # provoca o erro 0x8007000B: cópia do WebView2 com uma parte do tipo errado
@@ -69,12 +76,14 @@ jobs:
           Copy-Item $d64 b64.dll; Copy-Item $d86 b86.dll
           $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $c
           Copy-Item b64.dll $d86 -Force
-          Testa 'antiga-com-32-ruim' "$env:RUNNER_TEMP\antiga\MeuCurriculo.exe" @('8007000B') $true
-          Testa 'nova-com-32-ruim' "$dir\MeuCurriculo.exe" @('em 64 bits','TUDO CERTO')
+          Testa 'wv32-ruim' "$dir\MeuCurriculo.exe" @('em 64 bits','TUDO CERTO')
           Copy-Item b86.dll $d86 -Force; Copy-Item b86.dll $d64 -Force
-          Testa 'nova-com-64-ruim' "$dir\MeuCurriculo.exe" @('0x8007000B','em 32 bits','TUDO CERTO')
+          Testa 'wv64-ruim' "$dir\MeuCurriculo.exe" @('falhou','em 32 bits','TUDO CERTO')
           Copy-Item b64.dll $d86 -Force
-          Testa 'nova-com-os-dois-ruins' "$dir\MeuCurriculo.exe" @('0x8007000B','navegador')
+          Testa 'wv-todo-ruim' "$dir\MeuCurriculo.exe" @('falhou','navegador')
+          $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $null
+          Copy-Item "$dir\32\WebView2Loader.dll" "$dir\WebView2Loader.dll" -Force
+          Testa 'peca-trocada' "$dir\MeuCurriculo.exe" @('0x8007000B','em 32 bits','TUDO CERTO')
       - uses: actions/upload-artifact@v4
         if: always()
         with:
