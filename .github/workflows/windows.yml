@@ -18,6 +18,10 @@ jobs:
           dotnet build windows/MeuCurriculo.csproj -c Release -o windows/pronto
           if ($LASTEXITCODE) { exit 1 }
           Remove-Item windows/pronto/*.xml,windows/pronto/*.pdb,windows/pronto/*Wpf.dll -ErrorAction SilentlyContinue
+          # a peça que vale é a de 32 bits, ao lado do programa
+          $x = Get-ChildItem windows/pronto/runtimes -Recurse -Filter WebView2Loader.dll | Where-Object FullName -match 'win-x86' | Select-Object -First 1
+          if ($x) { Copy-Item $x.FullName windows/pronto/WebView2Loader.dll -Force }
+          Remove-Item windows/pronto/runtimes -Recurse -Force -ErrorAction SilentlyContinue
           Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/MicrosoftEdgeWebview2Setup.exe
           $a = Get-AuthenticodeSignature windows/MicrosoftEdgeWebview2Setup.exe
           if ($a.Status -ne 'Valid' -or $a.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'WebView2 sem assinatura da Microsoft' }
@@ -32,7 +36,17 @@ jobs:
       - name: Instalar e testar
         shell: pwsh
         run: |
+          function Bits($f) { $b = [IO.File]::ReadAllBytes($f); $o = [BitConverter]::ToInt32($b, 60); if ([BitConverter]::ToUInt16($b, $o + 4) -eq 0x14c) { 32 } else { 64 } }
+          function Mostra($d) { Get-ChildItem $d -Recurse -Include MeuCurriculo.exe,WebView2Loader.dll | ForEach-Object { "$(Bits $_.FullName) bits  $($_.FullName)" } }
+          $dir = "$env:LOCALAPPDATA\Programs\Meu Curriculo"
+          Invoke-WebRequest "https://github.com/${env:GITHUB_REPOSITORY}/releases/latest/download/MeuCurriculo-Instalador.exe" -OutFile antiga.exe
+          Start-Process ./antiga.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          'ANTES:'; Mostra $dir
           Start-Process windows/saida/MeuCurriculo-Instalador.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          'DEPOIS:'; Mostra $dir
+          $pecas = @(Get-ChildItem $dir -Recurse -Include MeuCurriculo.exe,WebView2Loader.dll)
+          if ($pecas.Count -ne 2 -or ($pecas | Where-Object { (Bits $_.FullName) -ne 32 })) { throw 'peças de tipo errado' }
+          [Reflection.AssemblyName]::GetAssemblyName("$dir\MeuCurriculo.exe").ProcessorArchitecture
           $t = "$env:RUNNER_TEMP\teste"; New-Item -ItemType Directory $t | Out-Null
           Copy-Item windows/teste.js $t
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Recurse -Filter MeuCurriculo.exe -ErrorAction SilentlyContinue | Select-Object -First 1

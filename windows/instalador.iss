@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId={{6E0B5C0A-7C1B-4B0E-9C57-2F4B7A1D8E31}
 AppName=Meu Currículo
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=André Luiz Sartori
 DefaultDirName={autopf}\Meu Curriculo
 DisableProgramGroupPage=yes
@@ -17,6 +17,9 @@ WizardStyle=modern
 CloseApplications=yes
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\runtimes"
+Type: files; Name: "{app}\WebView2Loader.dll"
 [Files]
 Source: "pronto\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: FaltaWebView2
